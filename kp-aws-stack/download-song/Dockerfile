@@ -13,6 +13,9 @@ RUN apt-get -y update \
 
 ENV DENO_INSTALL=/usr/local
 ENV PATH="${DENO_INSTALL}/bin:${PATH}"
+# Lambda's filesystem is read-only except /tmp; deno and yt-dlp need writable cache dirs
+ENV DENO_DIR=/tmp/deno
+ENV XDG_CACHE_HOME=/tmp/.cache
 
 RUN curl -fsSL https://deno.land/install.sh | sh 
 

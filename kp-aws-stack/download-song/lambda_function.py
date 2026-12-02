@@ -22,22 +22,27 @@ def get_file_details(video_url):
 		"--write-info-json",
 		"--cookies", "/tmp/cookies/cookies.txt",
 		"--skip-download",
+		"--cache-dir", "/tmp/~.cache/yt-dlp",
 		"--print",
 		'{"id":"%(id)s","title":"%(title)S","ext":"%(ext)s"}',
 		video_url
 	]
 
-	try:
-		print(f"Checking if video for for {video_url} exists in S3")
+	print(f"Checking if video for {video_url} exists in S3")
+	result = None
+	for attempt in range(2):
 		result = subprocess.run(cmd, capture_output=True, text=True)
-	except Exception as e:
-		# retry once
-		print(f"Failed with error: {e}. Retrying once")
-		result = subprocess.run(cmd, capture_output=True, text=True)
-	
-	string_result = result.stdout
-	print(string_result)
-	return json.loads(string_result)
+		print(f"yt-dlp attempt {attempt + 1} exit code: {result.returncode}")
+		print(f"yt-dlp stdout:\n{result.stdout}")
+		print(f"yt-dlp stderr:\n{result.stderr}")
+		if result.returncode == 0 and result.stdout.strip():
+			break
+
+	string_result = result.stdout.strip()
+	if not string_result:
+		# surface yt-dlp's actual error instead of a confusing JSONDecodeError
+		raise RuntimeError(f"yt-dlp returned no video info (exit {result.returncode}): {result.stderr.strip()[-1500:]}")
+	return json.loads(string_result.splitlines()[-1])
 
 def file_exists_in_s3(file_key):
 	print(f"Checking for file {file_key} in S3")
